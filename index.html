@@ -36,7 +36,7 @@ body.ready #top{opacity:1;pointer-events:auto}
 #term h2.on{opacity:1;transform:none}
 .caret{display:inline-block;width:.55em;height:1.05em;background:#cfd3da;vertical-align:-.15em;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-#brand{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:19vh;opacity:0;pointer-events:none}
+#brand{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:72vh;opacity:0;pointer-events:none}
 #brand .name{font-weight:300;letter-spacing:.38em;padding-left:.38em;font-size:clamp(28px,4.2vw,60px)}
 #brand .bar{height:2px;width:min(380px,55vw);margin-top:20px;background:linear-gradient(90deg,#ff5a5a,#ffb84d,#f2f25a,#5ae68f,#4dc8ff,#6d5aff,#c25aff)}
 #brand .sub{margin-top:20px;color:var(--muted);letter-spacing:.14em;font-size:13px;text-transform:uppercase}
@@ -439,7 +439,9 @@ function frameInner(time){
   if(loaded){prog+=(target-prog)*sm;if(Math.abs(target-prog)<1e-4)prog=target;}
   const p=loaded?prog:0;
 
-  const hl=HAN?layout(HAN,1,0.503,0.40,0.503,0.40,portrait?2.2:1.05):null;
+  // em telas mais largas que a imagem, amplia as mãos até os braços saírem da tela (com limite)
+  const hk=HAN?(portrait?1.3:Math.max(1.05,Math.min(1.3,1.02*W/Math.min(W,H*HAN.aspect)))):1;
+  const hl=HAN?layout(HAN,1,0.503,0.40,0.503,0.40,hk):null;
   const C=hl?[hl.ox+0.503*hl.sx,hl.oy+0.40*hl.sy]:[W/2,H*0.42];
   // brilho e interação das esferas
   const orbA=seg(c,0.5,0.8)*(1-seg(c,0.95,1.4)), orbB=0, orb=Math.max(orbA,orbB);
@@ -468,6 +470,12 @@ function frameInner(time){
       const fa=1-seg(M,0,0.2);if(fa>0)drawLayer(HAN,hl,{...base,alpha:fa});
     }
     else drawLayer(HAN,hl,{...base,mode:T<1?2:0,T,rot:-1.2,lw:1-(1-T)*0.55});
+    // o corte reto dos braços some num degradê (só aparece se a borda da imagem estiver na tela)
+    const fw=hl.sx*0.1, xl=hl.ox+(HAN.bb[0]+base.dxL)*hl.sx, xr=hl.ox+(HAN.bb[2]+base.dxR)*hl.sx;
+    ctx.save();ctx.globalCompositeOperation='destination-out';
+    if(xl+fw>0){const g=ctx.createLinearGradient(xl,0,xl+fw,0);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(xl-4,0,fw+4,H);}
+    if(xr-fw<W){const g=ctx.createLinearGradient(xr,0,xr-fw,0);g.addColorStop(0,'#000');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(xr-fw,0,fw+4,H);}
+    ctx.restore();
   }
   const tg=Math.sin(Math.PI*seg(p,0.16,0.34));
   if(tg>0.01){
@@ -479,7 +487,14 @@ function frameInner(time){
   if(LOGO&&M>0){
     const T=M, d=seg(p,0.70,0.93);
     if(d>0&&d<1){specFn=xn=>Math.exp(-Math.pow((xn-(-0.25+d*1.5))/0.16,2))*0.9;}
-    const lay=layout(LOGO,1,0,0,0.52,0.66,portrait?1.5:0.72);
+    // P + nome da marca como um bloco centralizado: o P encolhe se faltar altura, e o nome fica logo abaixo dele
+    const lb=LOGO.bb, ch=lb[3]-lb[1], base0=Math.min(W,H*LOGO.aspect);
+    const nr=brand.firstElementChild.getBoundingClientRect(), br=brand.lastElementChild.getBoundingClientRect();
+    const bH=br.bottom-nr.top, gap=Math.max(24,H*0.045);
+    const pc=Math.max(80,Math.min(ch*base0*(portrait?1.5:0.72)/LOGO.aspect, H*0.86-bH-gap)), rh=pc/ch;
+    const top=(H-(pc+gap+bH))/2, oyP=top-lb[1]*rh;
+    const lay=layout(LOGO,1,0,0,(lb[0]+lb[2])/2,(H/2-oyP)/rh,rh*LOGO.aspect/base0);
+    brand.style.paddingTop=(top+pc+gap)+'px';
     HX0=(lay.ox+0.3*lay.sx)/W;HX1=(lay.ox+0.75*lay.sx)/W;
     drawLayer(LOGO,lay,{alpha:1,mode:T<1?2:0,T,C,rot:-0.6,src:HP,lw:HP?1:1-(1-T)*0.55});
     const k=easeIO(seg(ex,0.02,0.7));
